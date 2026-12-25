@@ -214,22 +214,34 @@ const VC = (() => {
 
   const official = m => [...m.results].reverse().find(r => !r.replaced) || null;
 
+  const split = p => `${int(p.room)} in person, ${int(p.online)} online`;
+  // Attendance for the top of the minutes. It can change during a meeting, so say so when it did.
+  function attendance(s) {
+    const seen = s.motions.filter(m => !m.skip).map(official).filter(Boolean).map(r => r.present);
+    if (!seen.length) { if (s.present && s.present.room != null && s.present.online != null) seen.push(s.present); else return ''; }
+    if (seen.every(p => split(p) === split(seen[0]))) return `Voting members present: ${int(seen[0].room) + int(seen[0].online)} (${split(seen[0])}).`;
+    const n = seen.map(p => int(p.room) + int(p.online)), lo = Math.min(...n), hi = Math.max(...n);
+    return `Voting members present: ${lo === hi ? hi : `between ${lo} and ${hi}`}. Attendance changed during the meeting, so each vote lists its own.`;
+  }
+
   function resultLines(r, abstain) {
     const t = tally(r.c, r.present, r.quorum, r.rule), out = [];
     const nums = `Yes ${t.yes}, No ${t.no}` + (abstain ? `, Abstain ${t.abstain}` : '');
     if (t.outcome === 'noquorum') {
       out.push(`NO VALID VOTE: BELOW QUORUM. ${nums}.`);
-      shortLines(t).forEach(s => out.push(`${s.text}, ${s.short} short.`));
+      shortLines(t).forEach(s => out.push(`${s.text}, ${s.short} short${s.k === 'present' ? ` (${split(r.present)})` : ''}.`));
+      if (!t.shortPresent) out.push(`Voting members present: ${t.present} (${split(r.present)}).`);
       return out;
     }
     out.push(`${t.outcome === 'passed' ? 'PASSED' : 'FAILED'}. ${nums}.`);
     out.push(t.cast ? `Needed: ${t.needed} of ${t.cast} votes cast (${words(r.rule)}).` : 'No yes or no votes were cast.');
-    out.push(`Quorum met: ${t.present} voting members present (${t.quorum} needed).`);
+    out.push(`Quorum met: ${t.present} voting members present (${split(r.present)}). ${t.quorum} needed.`);
     return out;
   }
 
   function minutes(s, abstain) {
-    const o = [s.settings.group, 'Vote results, ' + s.date, ''];
+    const o = [s.settings.group, 'Vote results, ' + s.date, ''], at = attendance(s);
+    if (at) o.push(at, '');
     s.motions.forEach((m, i) => {
       o.push(`${i + 1}. ${m.title}` + (m.ref ? ` (${m.ref})` : ''));
       const r = official(m);
@@ -260,7 +272,7 @@ const VC = (() => {
   const motion = (tag, kind, title, ref, rule) => ({ id: 'v' + tag, tag, kind, title, ref: ref || '', rule: rule || null, skip: '', results: [], draft: draft() });
   const recs = () => RECS.map((r, i) => motion(i + 1, 'rec', r[0], r[1]));
 
-  return { SECTIONS, blank, isMajority, validRule, needed, words, tally, shortLines, makeCode, readCode, official, resultLines, minutes, draft, motion, recs };
+  return { SECTIONS, blank, isMajority, validRule, needed, words, tally, shortLines, makeCode, readCode, official, resultLines, attendance, minutes, draft, motion, recs };
 })();
 if (typeof module !== 'undefined') module.exports = VC;
 /* Makes the results PDF on the device: no internet, no library. Letter size, built-in Helvetica. */
@@ -293,7 +305,8 @@ const VPDF = (() => {
     const put = (t, x, at, size, bold, color) => ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${rgb(color)} rg ${x.toFixed(2)} ${at.toFixed(2)} Td ${lit(t)} Tj ET`);
     const center = (t, size, bold, color, gap) => wrap(t, size, bold, R - X).forEach(l => { y -= size * 1.2; put(l, (W - width(l, size, bold)) / 2, y, size, bold, color); }) || (y -= gap);
     page();
-    center(s.settings.group.toUpperCase(), 15, true, colors.accent, 3); center('Delegates Vote Results', 14, true, colors.accent, 3); center(s.date, 10, false, MUTED, 16);
+    center(s.settings.group.toUpperCase(), 15, true, colors.accent, 3); center('Delegates Vote Results', 14, true, colors.accent, 3); center(s.date, 10, false, MUTED, 4);
+    const here = VC.attendance(s); if (here) center(here, 11, false, INK, 0); y -= 14;
     const T = X + 24, max = R - T;
     s.motions.forEach((m, i) => {
       const rows = [], add = (t, size, bold, color, x = T) => wrap(t, size, bold, R - x).forEach(l => rows.push([l, size, bold, color]));
