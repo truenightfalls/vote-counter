@@ -49,7 +49,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid #9DB2B4;bor
 .head{display:flex;gap:12px;align-items:start;justify-content:space-between}
 .head p{color:var(--muted)}.head h1{font-size:clamp(25px,3.1vw,36px);margin:2px 0 4px}
 .head .acts{display:flex;gap:4px;flex:none}
-.pick{display:none}
+.pick{display:none}#help2{display:none}
 .prompt{display:flex;gap:10px;background:var(--mist);border-radius:10px;padding:12px 14px;margin-top:14px}
 .prompt b{color:var(--deep);white-space:nowrap}
 .red{background:var(--red);color:#fff;border-radius:14px;padding:18px 20px;margin-top:14px}
@@ -128,12 +128,12 @@ dialog .btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margi
 fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}legend{font-weight:600;padding:0;margin-bottom:6px}
 textarea{resize:vertical;min-height:120px;line-height:1.4}#mtext{min-height:44vh;font-size:15px}
 .err{color:var(--red);font-weight:600}.mcode{font-size:44px;font-weight:700;letter-spacing:.12em;color:var(--deep);text-align:center;background:var(--tint);border-radius:12px;padding:10px}
-input[type=color]{width:70px;height:46px;padding:4px;border:1px solid #9DB2B4;border-radius:8px;background:#fff}
+.help{border-top:1px solid var(--line)}.help details{border-bottom:1px solid var(--line)}.help summary{cursor:pointer;padding:13px 4px;font-weight:700;font-size:18px;color:var(--deep)}.help ol{margin:0;padding:0 8px 16px 30px;display:grid;gap:8px}
 #toast{position:fixed;left:50%;top:78px;transform:translateX(-50%);background:#263B3D;color:#fff;border-radius:10px;padding:8px 18px;display:flex;align-items:center;gap:12px;z-index:20;max-width:calc(100vw - 24px);min-height:52px}
 @media(min-width:961px){#toast{top:auto;bottom:16px;left:16px;transform:none;max-width:258px}}
 #toast button{background:transparent;color:#fff;border-color:rgba(255,255,255,.45);min-height:40px}
 @media(max-width:1180px){.secs{gap:12px}.row{padding-inline:12px;grid-template-columns:74px 44px minmax(56px,1fr) 56px 48px;gap:6px}.frame{grid-template-columns:250px 1fr}}
-@media(max-width:960px){.frame{display:block}#list{display:none;position:static;max-height:none;border:0;border-bottom:1px solid var(--line)}.showlist #list{display:block}.pick{display:flex;width:100%;justify-content:space-between;align-items:center;margin-bottom:12px}.top span.t{display:none}.top button{padding:0 11px}}
+@media(max-width:960px){.frame{display:block}#list{display:none;position:static;max-height:none;border:0;border-bottom:1px solid var(--line)}.showlist #list{display:block}.pick{display:flex;width:100%;justify-content:space-between;align-items:center;margin-bottom:12px}.top span.t,#help{display:none}#help2{display:block}.top button{padding:0 11px}}
 @media(max-width:680px){.secs,.all,.q{grid-template-columns:1fr}.row{grid-template-columns:78px 46px 1fr 60px 50px;padding-inline:12px}.dock{flex-wrap:wrap}.dock p{flex:1 0 100%}.dock button{flex:1}.roles{grid-template-columns:1fr}.head{display:block}.head .acts{margin-left:-10px}.big3{justify-content:space-between}.prompt{display:block}.prompt b{display:block}.roles svg{height:60px}.top strong{font-size:16px}.two{grid-template-columns:1fr}}
 @media(max-width:680px){#members{display:grid;grid-template-columns:1fr 1fr;padding:12px 14px}#members h2,#mtotal{grid-column:1/-1}#mtotal{margin:0;text-align:left}#members .pres{justify-content:space-between}#members{column-gap:14px}#members .pres{gap:8px;white-space:nowrap}#members .pres input{width:64px;padding-inline:4px}}
 @media(max-width:360px){.row{grid-template-columns:70px 42px 1fr 54px 44px;gap:5px}}
@@ -149,6 +149,7 @@ input[type=color]{width:70px;height:46px;padding:4px;border:1px solid #9DB2B4;bo
     <button data-a="ashelper"><svg viewBox="0 0 120 84" fill="none" aria-hidden="true"><rect x="8" y="4" width="42" height="76" rx="7" fill="#fff" stroke="#2C5357" stroke-width="3"/><path d="M18 22h22M18 36h22M18 50h22" stroke="#4D888E" stroke-width="6" stroke-linecap="round"/><circle cx="29" cy="68" r="3.5" fill="#2C5357"/><path d="M64 34c7 6 7 14 0 20M76 25c13 11 13 27 0 38" stroke="#fff" stroke-width="0"/><path d="M62 33c7 6 7 14 0 20M74 24c13 11 13 27 0 38" stroke="#4D888E" stroke-width="4" stroke-linecap="round"/></svg><b>Online counter</b><span>Counts the online votes on a second device and sends them to the main counter.</span></button>
   </div>
   <p>Counting alone? Choose Main counter. It has both sections.</p>
+  <button class="text" data-a="help" id="shelp" style="margin:10px 0 0 -10px">How to use</button>
 </div></div>
 <div class="view" id="main" hidden></div>
 <div class="view" id="helper" hidden></div>
@@ -380,14 +381,14 @@ const statusOf = m => {
 const redBox = lines => `<div class="red" role="alert"><h2>BELOW QUORUM</h2>${lines.map(x => `<p>${esc(x.text)}. <b>${x.short} short.</b></p>`).join('')}</div>`;
 
 function buildMain() {
-  $('main').innerHTML = `<header class="top"><span class="dot" id="dot" hidden></span><strong id="gname"></strong>${topBtn('undo', 'undo', 'Undo')}${topBtn('connect', 'link', 'Connect')}${topBtn('screen', 'screen', 'Big screen')}${topBtn('minutes', 'doc', 'Minutes')}${topBtn('settings', 'gear', 'Settings')}</header>
+  $('main').innerHTML = `<header class="top"><span class="dot" id="dot" hidden></span><strong id="gname"></strong>${topBtn('undo', 'undo', 'Undo')}${topBtn('connect', 'link', 'Connect')}${topBtn('screen', 'screen', 'Big screen')}${topBtn('minutes', 'doc', 'Minutes')}${topBtn('settings', 'gear', 'Settings')}<button id="help" data-a="help">How to use</button></header>
   <div class="frame" id="frame"><nav id="list" aria-label="Votes"></nav><main id="work"><section id="members" aria-label="Voting members present"><h2>Voting members present</h2>${presHtml('room', 'In person')}${presHtml('online', 'Online')}<div id="mtotal" aria-live="polite"></div></section><button class="pick" data-a="pick" id="pick"></button><div id="head"></div><div id="flags"></div><div class="secs">${secHtml('room')}${secHtml('online')}</div><section class="all" id="all" aria-label="Combined total"></section><div class="dock" id="dock"></div></main></div>`;
 }
 function render() {
   if (role !== 'main') return;
   const m = M(), d = m.draft, t = tallyOf(m), r = shown(m), counting = d.phase === 'counting' && !m.skip, src = srcOf(m), rule = r ? r.rule : ruleOf(m);
   paint(s.settings.color); $('gname').textContent = s.settings.group; $('undo').disabled = !s.undo.length;
-  put('list', `<h2>Votes</h2>${s.motions.map((x, i) => { const st = statusOf(x); return `<button class="vote" id="v-${x.id}" data-go="${i}" ${i === s.cur ? 'aria-current="true"' : ''}><i>${i + 1}</i><span>${esc(x.title)}</span><small class="${st[1] ? 'done' : ''}">${esc(st[0])}</small></button>`; }).join('')}<button id="add" data-a="add" style="width:100%;margin-top:10px">Add a vote</button><button id="newmtg" data-a="newmtg" class="text" style="width:100%;margin-top:4px">New meeting</button>`);
+  put('list', `<h2>Votes</h2>${s.motions.map((x, i) => { const st = statusOf(x); return `<button class="vote" id="v-${x.id}" data-go="${i}" ${i === s.cur ? 'aria-current="true"' : ''}><i>${i + 1}</i><span>${esc(x.title)}</span><small class="${st[1] ? 'done' : ''}">${esc(st[0])}</small></button>`; }).join('')}<button id="add" data-a="add" style="width:100%;margin-top:10px">Add a vote</button><button id="newmtg" data-a="newmtg" class="text" style="width:100%;margin-top:4px">New meeting</button><button id="help2" data-a="help" class="text" style="width:100%">How to use</button>`);
   put('pick', `<span>All votes</span><span>${s.cur + 1} of ${s.motions.length}</span>`);
   put('head', `<div class="head"><div><p>Vote ${s.cur + 1} of ${s.motions.length}${d.att > 1 ? ', recount' : ''}. Needs ${VC.words(rule)}${VC.isMajority(rule) ? '' : ' of the votes cast'}.</p><h1>${esc(m.title)}</h1>${m.ref ? `<p>${esc(m.ref)}</p>` : ''}</div><div class="acts"><button class="text" id="edit" data-a="edit" ${m.results.length ? 'hidden' : ''}>Edit</button><button class="text" id="skip" data-a="skip" ${m.results.length || m.skip ? 'hidden' : ''}>Not voted on</button></div></div>`);
 
@@ -515,6 +516,19 @@ async function enterCode() {
   toast(`Online: yes ${c.y}, no ${c.n}, abstain ${c.a}`, 'Undo', undo);
 }
 
+/* ---------- instructions ---------- */
+const HELP = [
+  ['Count a vote', ['Enter the <b>voting members present</b>, in person and online. The numbers carry over, so change them only when people come or go.', 'Enter Yes, No and Abstain for each section. Type the totals, or tap <b>+1</b> and <b>+5</b>.', 'Click <b>Finish count</b>. Only you see the result, so check it. <b>Back to counting</b> lets you fix a number.', 'Click <b>Show result</b>. It goes on the big screen and is saved for the minutes.', 'Click <b>Next vote</b>.']],
+  ['Share results on Zoom from this computer', ['Click <b>Big screen</b>. A second window opens. If it is blocked, allow pop-ups for this page and click again.', 'Put the two windows side by side. Don’t minimize the big screen.', 'In Zoom, click <b>Share</b> and pick the window named <b>Big screen</b>. Don’t share your whole desktop, or everyone will see your counts early.', 'Count in the first window. Zoom shows only “Counting votes” until you click <b>Show result</b>.']],
+  ['Use a projector', ['In your computer’s display settings, choose <b>extend</b>, not mirror.', 'Drag the big screen window onto the projector.', 'Press <b>Full screen</b> in that window. With only one screen, skip this, because it would cover your counts.']],
+  ['Two people counting', ['On the main computer, click <b>Connect</b>. It shows a 6-character code.', 'On the second device, open this same page, choose <b>Online counter</b> and type the code.', 'They count online and tap <b>My count is final</b>. The numbers arrive in a few seconds.']],
+  ['If the internet drops', ['Keep counting. Both devices still work.', 'The online counter reads out the code on their screen.', 'On the main computer, choose <b>Enter their code</b>. A misheard number is caught.']],
+  ['Fix a mistake', ['<b>Undo</b> takes back the last change, and hides a result shown too soon.', '<b>Recount</b> votes again on the same motion. The earlier count stays in the minutes, marked as replaced.', '<b>Not voted on</b> marks a motion that was withdrawn, postponed or had no second.']],
+  ['Minutes and the next meeting', ['Click <b>Minutes</b>, then <b>Copy</b>, and paste it into the minutes.', '<b>New meeting</b>, under the list of votes, clears everything. Start with an empty list or the seven bylaw recommendations.', '<b>Settings</b> changes the group name, quorum, passing fraction and color.']],
+  ['What the results mean', ['<b>Below quorum</b> appears when the members present or the total votes are under the quorum number. There is no valid vote.', 'Abstentions count toward quorum, but not toward the passing fraction.', 'If a section has more votes than members present, the result is held until you fix it.']]
+];
+const help = open => dialog(`<h2>How to use</h2><div class="help">${HELP.map(([t, l], i) => `<details ${i === open ? 'open' : ''}><summary>${t}</summary><ol>${l.map(x => `<li>${x}</li>`).join('')}</ol></details>`).join('')}</div><div class="btns"><button class="go" value="cancel">Done</button></div>`);
+
 /* ---------- the connection ---------- */
 let syncTimer, syncing = false, again = false;
 async function post(body) {
@@ -570,7 +584,7 @@ const hChange = fn => { const c = hCur(); h.undo.push(JSON.stringify({ k: c.id +
 const hCommit = () => { write(HKEY, h); renderHelper(); syncSoon(); };
 function hUndo() { const u = h.undo.pop(); if (!u) return; const x = JSON.parse(u); h.drafts[x.k] = x.d; h.present = x.p; document.activeElement?.blur?.(); hCommit(); }
 function buildHelper() {
-  $('helper').innerHTML = `<header class="top"><span class="dot" id="hdot"></span><strong id="hname"></strong>${topBtn('hundo', 'undo', 'Undo')}<button data-a="leave">Leave</button></header><div class="body"><div id="hhead"></div><div id="hflags"></div>${secHtml('online', true)}<div id="hend"></div></div>`;
+  $('helper').innerHTML = `<header class="top"><span class="dot" id="hdot"></span><strong id="hname"></strong>${topBtn('hundo', 'undo', 'Undo')}<button data-a="leave">Leave</button></header><div class="body"><div id="hhead"></div><div id="hflags"></div>${secHtml('online', true)}<div id="hend"></div><button class="text" data-a="help" id="hhelp" style="width:100%;margin-top:14px">How to use</button></div>`;
 }
 function renderHelper() {
   if (role !== 'helper') return;
@@ -618,7 +632,7 @@ function drawDisplay(v) {
 let fromMain = false, fullTimer;
 function openScreen() {
   win = window.open(location.href.split('#')[0] + '#screen', 'dvc-screen', 'popup,width=1280,height=720');
-  if (win) { pushDisplay(); toast('Drag the new window to the projector, then press Full screen.'); }
+  if (win) { pushDisplay(); toast('In Zoom, share only the new “Big screen” window.'); }
   else dialog('<h2>The second window was blocked</h2><p>Allow pop-ups for this page and try again, or show the big screen in this window.</p>' + btns('Show it here')).then(r => { if (r) { fromMain = true; go('display'); drawDisplay(displayDoc()); $('full').classList.add('show'); } });
 }
 const awake = () => { try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} };
@@ -631,7 +645,7 @@ function go(r) {
   document.title = r === 'display' ? 'Big screen' : 'Delegates vote counter';
 }
 const actions = {
-  newmtg: newMeeting, undo, connect, screen: openScreen, minutes: showMinutes, settings, add: addVote, edit: editVote, skip: skipVote, code: enterCode, finish, reveal,
+  help: () => help(role === 'helper' ? 3 : 0), newmtg: newMeeting, undo, connect, screen: openScreen, minutes: showMinutes, settings, add: addVote, edit: editVote, skip: skipVote, code: enterCode, finish, reveal,
   pick: () => $('frame').classList.toggle('showlist'),
   reopen: () => change(() => { M().draft.phase = 'counting'; }),
   recount: () => change(() => { const d = VC.draft(); d.att = M().draft.att + 1; M().draft = d; }),
