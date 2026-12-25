@@ -58,6 +58,9 @@ input[type=text],input[type=number],textarea,select{border:1px solid #9DB2B4;bor
 .warn{background:var(--amber-t);border:1px solid var(--amber);color:var(--amber-d);border-radius:12px;padding:12px 16px;margin-top:14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 .warn span{flex:1 1 240px}
 .secs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;align-items:start}
+#members{display:flex;flex-wrap:wrap;align-items:center;gap:10px 26px;background:var(--tint);border-radius:14px;padding:12px 18px;margin-bottom:18px}#members h2{font-size:20px}
+.pres{display:flex;align-items:center;gap:10px;font-weight:600}.pres input{width:84px;text-align:center;font-size:24px;font-weight:700}#members input[readonly]{border-color:transparent;background:transparent}
+#mtotal{margin-left:auto;line-height:1.2;text-align:right}#mtotal b{display:block;font-size:24px;color:var(--deep)}#mtotal span{font-size:15px}#mtotal .short{color:var(--red);font-weight:700}
 .sec{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
 input[type=number]{appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{appearance:none;-webkit-appearance:none;margin:0}
 .sec>header{background:var(--tint);padding:12px 16px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
@@ -127,10 +130,12 @@ textarea{resize:vertical;min-height:120px;line-height:1.4}#mtext{min-height:44vh
 .err{color:var(--red);font-weight:600}.mcode{font-size:44px;font-weight:700;letter-spacing:.12em;color:var(--deep);text-align:center;background:var(--tint);border-radius:12px;padding:10px}
 input[type=color]{width:70px;height:46px;padding:4px;border:1px solid #9DB2B4;border-radius:8px;background:#fff}
 #toast{position:fixed;left:50%;top:78px;transform:translateX(-50%);background:#263B3D;color:#fff;border-radius:10px;padding:8px 18px;display:flex;align-items:center;gap:12px;z-index:20;max-width:calc(100vw - 24px);min-height:52px}
+@media(min-width:961px){#toast{top:auto;bottom:16px;left:16px;transform:none;max-width:258px}}
 #toast button{background:transparent;color:#fff;border-color:rgba(255,255,255,.45);min-height:40px}
 @media(max-width:1180px){.secs{gap:12px}.row{padding-inline:12px;grid-template-columns:74px 44px minmax(56px,1fr) 56px 48px;gap:6px}.frame{grid-template-columns:250px 1fr}}
 @media(max-width:960px){.frame{display:block}#list{display:none;position:static;max-height:none;border:0;border-bottom:1px solid var(--line)}.showlist #list{display:block}.pick{display:flex;width:100%;justify-content:space-between;align-items:center;margin-bottom:12px}.top span.t{display:none}.top button{padding:0 11px}}
 @media(max-width:680px){.secs,.all,.q{grid-template-columns:1fr}.row{grid-template-columns:78px 46px 1fr 60px 50px;padding-inline:12px}.dock{flex-wrap:wrap}.dock p{flex:1 0 100%}.dock button{flex:1}.roles{grid-template-columns:1fr}.head{display:block}.head .acts{margin-left:-10px}.big3{justify-content:space-between}.prompt{display:block}.prompt b{display:block}.roles svg{height:60px}.top strong{font-size:16px}.two{grid-template-columns:1fr}}
+@media(max-width:680px){#members{display:grid;grid-template-columns:1fr 1fr;padding:12px 14px}#members h2,#mtotal{grid-column:1/-1}#mtotal{margin:0;text-align:left}#members .pres{justify-content:space-between}#members{column-gap:14px}#members .pres{gap:8px;white-space:nowrap}#members .pres input{width:64px;padding-inline:4px}}
 @media(max-width:360px){.row{grid-template-columns:70px 42px 1fr 54px 44px;gap:5px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -328,9 +333,11 @@ const btns = (yes, cls = 'go', no = 'Cancel') => `<div class="btns"><button valu
 const ask = async (title, text, yes, cls) => !!(await dialog(`<h2>${esc(title)}</h2><p>${esc(text)}</p>${btns(esc(yes), cls)}`));
 
 /* one section of counting, used by both roles */
-const secHtml = k => { const name = k === 'room' ? 'In person' : 'Online'; return `
+const FIELDS = '.sec input, #members input';
+const presHtml = (k, label) => `<label class="pres"><span>${label}</span><input type="number" inputmode="numeric" min="0" max="9999" id="p-${k}" data-p="${k}"></label>`;
+const secHtml = (k, own) => { const name = k === 'room' ? 'In person' : 'Online'; return `
   <section class="sec" id="sec-${k}" aria-labelledby="h-${k}">
-    <header><h2 id="h-${k}">${name}</h2><label class="pres"><span>Voting members present</span><input type="number" inputmode="numeric" min="0" max="9999" id="p-${k}" data-p="${k}"></label></header>
+    <header><h2 id="h-${k}">${name}</h2>${own ? presHtml(k, 'Voting members present') : `<span id="hp-${k}"></span>`}</header>
     ${Object.entries(NAMES).map(([f, n]) => `<div class="row"><label for="c-${k}-${f}">${n}</label><button data-d="${k}.${f}.-1" aria-label="${name}, ${n}, one fewer">−1</button><input type="number" inputmode="numeric" min="0" max="9999" id="c-${k}-${f}" data-c="${k}.${f}"><button class="one" data-d="${k}.${f}.1" aria-label="${name}, ${n}, add one">+1</button><button data-d="${k}.${f}.5" aria-label="${name}, ${n}, add five">+5</button></div>`).join('')}
     <footer><span id="sub-${k}" aria-live="polite"></span><button class="text" data-clear="${k}" id="clear-${k}">Clear</button></footer>
     <div class="src" id="src-${k}" hidden></div>
@@ -339,6 +346,7 @@ function fillSec(k, c, present, locked, final) {
   const el = $('sec-' + k), set = (inp, v) => { if (inp !== document.activeElement || locked) inp.value = v; inp.readOnly = locked; };
   const total = c.y + c.n + c.a, p = present || 0;
   set($('p-' + k), present ?? ''); for (const f in NAMES) set($(`c-${k}-${f}`), c[f]);
+  if ($('hp-' + k)) $('hp-' + k).textContent = present == null ? '' : present + ' present';
   el.classList.toggle('lock', locked); el.classList.toggle('over', total > p && present != null);
   $('clear-' + k).hidden = locked;
   el.querySelectorAll('[data-d$="-1"]').forEach(b => { b.disabled = !c[b.dataset.d.split('.')[1]]; });
@@ -373,13 +381,13 @@ const redBox = lines => `<div class="red" role="alert"><h2>BELOW QUORUM</h2>${li
 
 function buildMain() {
   $('main').innerHTML = `<header class="top"><span class="dot" id="dot" hidden></span><strong id="gname"></strong>${topBtn('undo', 'undo', 'Undo')}${topBtn('connect', 'link', 'Connect')}${topBtn('screen', 'screen', 'Big screen')}${topBtn('minutes', 'doc', 'Minutes')}${topBtn('settings', 'gear', 'Settings')}</header>
-  <div class="frame" id="frame"><nav id="list" aria-label="Votes"></nav><main id="work"><button class="pick" data-a="pick" id="pick"></button><div id="head"></div><div id="flags"></div><div class="secs">${secHtml('room')}${secHtml('online')}</div><section class="all" id="all" aria-label="Combined total"></section><div class="dock" id="dock"></div></main></div>`;
+  <div class="frame" id="frame"><nav id="list" aria-label="Votes"></nav><main id="work"><section id="members" aria-label="Voting members present"><h2>Voting members present</h2>${presHtml('room', 'In person')}${presHtml('online', 'Online')}<div id="mtotal" aria-live="polite"></div></section><button class="pick" data-a="pick" id="pick"></button><div id="head"></div><div id="flags"></div><div class="secs">${secHtml('room')}${secHtml('online')}</div><section class="all" id="all" aria-label="Combined total"></section><div class="dock" id="dock"></div></main></div>`;
 }
 function render() {
   if (role !== 'main') return;
   const m = M(), d = m.draft, t = tallyOf(m), r = shown(m), counting = d.phase === 'counting' && !m.skip, src = srcOf(m), rule = r ? r.rule : ruleOf(m);
   paint(s.settings.color); $('gname').textContent = s.settings.group; $('undo').disabled = !s.undo.length;
-  put('list', `<h2>Votes</h2>${s.motions.map((x, i) => { const st = statusOf(x); return `<button class="vote" id="v-${x.id}" data-go="${i}" ${i === s.cur ? 'aria-current="true"' : ''}><i>${i + 1}</i><span>${esc(x.title)}</span><small class="${st[1] ? 'done' : ''}">${esc(st[0])}</small></button>`; }).join('')}<button id="add" data-a="add" style="width:100%;margin-top:10px">Add a vote</button>`);
+  put('list', `<h2>Votes</h2>${s.motions.map((x, i) => { const st = statusOf(x); return `<button class="vote" id="v-${x.id}" data-go="${i}" ${i === s.cur ? 'aria-current="true"' : ''}><i>${i + 1}</i><span>${esc(x.title)}</span><small class="${st[1] ? 'done' : ''}">${esc(st[0])}</small></button>`; }).join('')}<button id="add" data-a="add" style="width:100%;margin-top:10px">Add a vote</button><button id="newmtg" data-a="newmtg" class="text" style="width:100%;margin-top:4px">New meeting</button>`);
   put('pick', `<span>All votes</span><span>${s.cur + 1} of ${s.motions.length}</span>`);
   put('head', `<div class="head"><div><p>Vote ${s.cur + 1} of ${s.motions.length}${d.att > 1 ? ', recount' : ''}. Needs ${VC.words(rule)}${VC.isMajority(rule) ? '' : ' of the votes cast'}.</p><h1>${esc(m.title)}</h1>${m.ref ? `<p>${esc(m.ref)}</p>` : ''}</div><div class="acts"><button class="text" id="edit" data-a="edit" ${m.results.length ? 'hidden' : ''}>Edit</button><button class="text" id="skip" data-a="skip" ${m.results.length || m.skip ? 'hidden' : ''}>Not voted on</button></div></div>`);
 
@@ -405,6 +413,7 @@ function render() {
 
   const pres = r ? r.present : s.present, cc = r ? r.c : d.c;
   fillSec('room', cc.room, pres.room, !counting, !counting); fillSec('online', cc.online, pres.online, !counting || src === 'helper' || src === 'code', !counting);
+  put('mtotal', !entered && !r ? '<b>Total: ' + t.present + '</b><span>Enter both numbers. Use 0 for none.</span>' : `<b>Total: ${t.present}</b><span class="${t.shortPresent ? 'short' : ''}">${t.shortPresent ? `${t.shortPresent} short of quorum` : 'Quorum met'} (${t.quorum} needed)</span>`);
   const sb = $('src-online'), code = '<button class="text" id="code" data-a="code">Enter their code</button>', mine = '<button class="text" id="mine" data-a="mine">Enter it here instead</button>';
   sb.hidden = !counting;
   const quiet = live.at ? Math.round((Date.now() - live.at) / 1000) : null, heard = quiet != null && quiet < 15;
@@ -418,7 +427,7 @@ function render() {
   const meter = (label, v, ok, bad) => { const max = Math.max(t.quorum * 1.35, v) || 1; return `<div><b>${label}: ${v}</b><div class="meter"><i style="width:${v / max * 100}%"></i><u style="left:${t.quorum / max * 100}%"></u></div>${v >= t.quorum ? ok : bad}</div>`; };
   put('all', `<h2>Combined total: ${plural(t.total, 'vote')}</h2><div class="big3"><div><b>${t.yes}</b><span>Yes</span></div><div><b>${t.no}</b><span>No</span></div><div><b>${t.abstain}</b><span>Abstain</span></div></div>
     <div><div class="bar" role="img" aria-label="${t.yes} yes and ${t.no} no">${t.cast ? `<i class="y ${t.no ? '' : 'full'}" style="width:${yp}%"></i><i class="n ${t.yes ? '' : 'full'}" style="width:${100 - yp}%"></i>` : ''}<u style="left:${rp}%"><span>${cap(VC.words(rule))}</span></u></div>${t.cast ? `<b>${t.needed} yes ${t.needed === 1 ? 'vote' : 'votes'} needed</b> of ${t.cast} cast. Abstentions are left out.` : 'No yes or no votes yet.'}</div>
-    <div class="q">${meter('Voting members present', t.present, 'Quorum met.', entered || !counting ? `${t.shortPresent} short of ${t.quorum}.` : 'Enter the number present in each section.')}${meter('Total votes counted', t.total, 'Quorum met.', counting ? `${plural(t.shortVotes, 'more vote')} needed for quorum.` : `${t.shortVotes} short of ${t.quorum}.`)}${t.present && !t.over.length ? `<div style="grid-column:1/-1">${t.silent ? `${plural(t.silent, 'voting member')} present ${counting ? 'not counted yet' : 'did not vote'}.` : 'Every voting member present voted.'}</div>` : ''}</div>`);
+    <div class="q">${meter('Voting members present', t.present, 'Quorum met.', entered || !counting ? `${t.shortPresent} short of ${t.quorum}.` : 'Enter the numbers at the top.')}${meter('Total votes counted', t.total, 'Quorum met.', counting ? `${plural(t.shortVotes, 'more vote')} needed for quorum.` : `${t.shortVotes} short of ${t.quorum}.`)}${t.present && !t.over.length ? `<div style="grid-column:1/-1">${t.silent ? `${plural(t.silent, 'voting member')} present ${counting ? 'not counted yet' : 'did not vote'}.` : 'Every voting member present voted.'}</div>` : ''}</div>`);
 
   const next = s.motions.findIndex((x, i) => i > s.cur && !x.skip && !VC.official(x)), any = next < 0 ? s.motions.findIndex(x => !x.skip && !VC.official(x)) : next;
   const nextBtn = any >= 0 && any !== s.cur ? `<button class="go" id="next" data-go="${any}">Next vote</button>` : '<button class="go" id="next" data-a="minutes">Minutes summary</button>';
@@ -493,9 +502,9 @@ async function settings() {
   Object.assign(g, { group: x.group.trim(), quorum: +x.quorum, num: rule.num, den: rule.den, color: x.color, prompts: !!x.prompts }); s.date = x.date.trim() || today(); commit();
 }
 async function newMeeting() {
-  const r = await dialog(`<h2>Start a new meeting?</h2><p>This clears every count and saved result on this device. Copy the minutes summary first if you need it. It can’t be undone.</p><fieldset><legend>Start with</legend><label class="opt"><input type="radio" name="list" value="recs" checked><span>The seven bylaw recommendations</span></label><label class="opt"><input type="radio" name="list" value="blank"><span>An empty list, for another meeting or group</span></label></fieldset>${btns('Clear and start', 'danger')}`);
+  const r = await dialog(`<h2>Start a new meeting?</h2><p>This clears the members present, every count and every saved result. Your group name, quorum and color stay. It can’t be undone, so copy the minutes summary first if you need it.</p><fieldset><legend>Start with</legend><label class="opt"><input type="radio" name="list" value="blank" checked><span>An empty list. Add your own votes.</span></label><label class="opt"><input type="radio" name="list" value="recs"><span>The seven bylaw recommendations</span></label></fieldset>${btns('Clear and start', 'danger')}`);
   if (!r) return;
-  endSession(); const f = fresh(); f.settings = s.settings; if (r.data.list === 'blank') f.motions = [VC.motion(1, 'added', 'First vote', '')]; s = f; commit(); if (r.data.list === 'blank') editVote();
+  endSession(); const f = fresh(); f.settings = s.settings; if (r.data.list === 'blank') f.motions = [VC.motion(1, 'added', 'Vote 1', '')]; s = f; commit(); if (r.data.list === 'blank') editVote();
 }
 async function enterCode() {
   const n = s.cur + 1, r = await dialog(`<h2>Enter their code</h2><p>Ask the online counter to read out the code for vote ${n}.</p><label class="field"><span>Code</span><input type="text" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="20-14-4-1-KQ" style="font-size:24px;text-transform:uppercase"><small>Present, yes, no, abstain, then two letters. Spaces are fine.</small></label><p class="err" role="alert" hidden></p>${btns('Use this count')}`, f => {
@@ -561,7 +570,7 @@ const hChange = fn => { const c = hCur(); h.undo.push(JSON.stringify({ k: c.id +
 const hCommit = () => { write(HKEY, h); renderHelper(); syncSoon(); };
 function hUndo() { const u = h.undo.pop(); if (!u) return; const x = JSON.parse(u); h.drafts[x.k] = x.d; h.present = x.p; document.activeElement?.blur?.(); hCommit(); }
 function buildHelper() {
-  $('helper').innerHTML = `<header class="top"><span class="dot" id="hdot"></span><strong id="hname"></strong>${topBtn('hundo', 'undo', 'Undo')}<button data-a="leave">Leave</button></header><div class="body"><div id="hhead"></div><div id="hflags"></div>${secHtml('online')}<div id="hend"></div></div>`;
+  $('helper').innerHTML = `<header class="top"><span class="dot" id="hdot"></span><strong id="hname"></strong>${topBtn('hundo', 'undo', 'Undo')}<button data-a="leave">Leave</button></header><div class="body"><div id="hhead"></div><div id="hflags"></div>${secHtml('online', true)}<div id="hend"></div></div>`;
 }
 function renderHelper() {
   if (role !== 'helper') return;
@@ -622,7 +631,7 @@ function go(r) {
   document.title = r === 'display' ? 'Big screen' : 'Delegates vote counter';
 }
 const actions = {
-  undo, connect, screen: openScreen, minutes: showMinutes, settings, add: addVote, edit: editVote, skip: skipVote, code: enterCode, finish, reveal,
+  newmtg: newMeeting, undo, connect, screen: openScreen, minutes: showMinutes, settings, add: addVote, edit: editVote, skip: skipVote, code: enterCode, finish, reveal,
   pick: () => $('frame').classList.toggle('showlist'),
   reopen: () => change(() => { M().draft.phase = 'counting'; }),
   recount: () => change(() => { const d = VC.draft(); d.att = M().draft.att + 1; M().draft = d; }),
@@ -652,7 +661,7 @@ document.addEventListener('click', async e => {
   }
 });
 let typing = null;
-document.addEventListener('focusin', e => { typing = null; if (e.target.matches?.('.sec input')) e.target.select(); });
+document.addEventListener('focusin', e => { typing = null; if (e.target.matches?.(FIELDS)) e.target.select(); });
 document.addEventListener('input', e => {
   const i = e.target, x = i.dataset; if (i.readOnly || !(x.p || x.c)) return;
   const first = typing !== i; typing = i;
@@ -660,10 +669,10 @@ document.addEventListener('input', e => {
   const set = () => { if (x.p) s.present[x.p] = i.value === '' ? null : num(i.value); else { const [k, f] = x.c.split('.'); M().draft.c[k][f] = num(i.value); M().draft.started = true; } };
   if (first) remember(); set(); commit();
 });
-document.addEventListener('focusout', e => { if (e.target.matches?.('.sec input')) setTimeout(() => { typing = null; role === 'main' ? render() : renderHelper(); }, 0); });
+document.addEventListener('focusout', e => { if (e.target.matches?.(FIELDS)) setTimeout(() => { typing = null; role === 'main' ? render() : renderHelper(); }, 0); });
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !$('dlg').open) { e.preventDefault(); role === 'main' ? undo() : role === 'helper' && !hClosed() && hUndo(); }
-  if (e.key === 'Enter' && e.target.matches?.('.sec input')) { const all = [...document.querySelectorAll('.sec input')].filter(x => !x.readOnly), n = all[all.indexOf(e.target) + 1]; n ? n.focus() : e.target.blur(); }
+  if (e.key === 'Enter' && e.target.matches?.(FIELDS)) { const all = [...document.querySelectorAll(FIELDS)].filter(x => !x.readOnly), n = all[all.indexOf(e.target) + 1]; n ? n.focus() : e.target.blur(); }
 });
 document.addEventListener('wheel', e => { if (e.target === document.activeElement && e.target.type === 'number') e.target.blur(); }, { passive: true });
 document.addEventListener('mousemove', () => { if (role !== 'display') return; $('full')?.classList.add('show'); clearTimeout(fullTimer); if (!fromMain) fullTimer = setTimeout(() => $('full')?.classList.remove('show'), 2500); });
