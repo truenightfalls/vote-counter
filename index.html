@@ -263,6 +263,70 @@ const VC = (() => {
   return { SECTIONS, blank, isMajority, validRule, needed, words, tally, shortLines, makeCode, readCode, official, resultLines, minutes, draft, motion, recs };
 })();
 if (typeof module !== 'undefined') module.exports = VC;
+/* Makes the results PDF on the device: no internet, no library. Letter size, built-in Helvetica. */
+const VPDF = (() => {
+  const REG = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+  const BOLD = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+  const MAP = { 0x2018: 0x91, 0x2019: 0x92, 0x201C: 0x93, 0x201D: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97, 0x2026: 0x85, 0x20AC: 0x80, 0x2212: 0x2D };
+  const EXTRA = { 0x91: 250, 0x92: 250, 0x93: 420, 0x94: 420, 0x95: 350, 0x97: 1000, 0x85: 1000 };
+  const bytes = t => [...String(t).normalize('NFC')].map(ch => { const c = ch.codePointAt(0); return MAP[c] || (c >= 32 && c < 127 || c >= 160 && c < 256 ? c : /\s/.test(ch) ? 32 : 63); });
+  const width = (t, size, bold) => bytes(t).reduce((w, c) => w + (c < 127 ? (bold ? BOLD : REG)[c - 32] : EXTRA[c] || 611), 0) * size / 1000;
+  const lit = t => '(' + bytes(t).map(c => c === 40 || c === 41 || c === 92 ? '\\' + String.fromCharCode(c) : c < 127 ? String.fromCharCode(c) : '\\' + c.toString(8).padStart(3, '0')).join('') + ')';
+  function wrap(t, size, bold, max) {
+    const out = []; let line = '';
+    for (let w of String(t).split(/\s+/).filter(Boolean)) {
+      while (width(w, size, bold) > max) { // one very long word: cut it
+        let n = w.length - 1; while (n > 1 && width(w.slice(0, n), size, bold) > max) n--;
+        if (line) { out.push(line); line = ''; } out.push(w.slice(0, n)); w = w.slice(n);
+      }
+      const next = line ? line + ' ' + w : w;
+      if (width(next, size, bold) > max) { out.push(line); line = w; } else line = next;
+    }
+    if (line) out.push(line); return out.length ? out : [''];
+  }
+  // s: the meeting. colors: { accent, deep } as [r,g,b].
+  function results(s, abstain, colors) {
+    const W = 612, H = 792, X = 64, R = W - X, TOP = H - 60, END = 74, INK = [64, 64, 64], MUTED = [95, 105, 107], LINE = [205, 217, 218], RED = [179, 20, 29];
+    const pages = []; let ops, y;
+    const rgb = c => c.map(v => (v / 255).toFixed(3)).join(' ');
+    const page = () => { ops = []; pages.push(ops); y = TOP; };
+    const put = (t, x, at, size, bold, color) => ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${rgb(color)} rg ${x.toFixed(2)} ${at.toFixed(2)} Td ${lit(t)} Tj ET`);
+    const center = (t, size, bold, color, gap) => wrap(t, size, bold, R - X).forEach(l => { y -= size * 1.2; put(l, (W - width(l, size, bold)) / 2, y, size, bold, color); }) || (y -= gap);
+    page();
+    center(s.settings.group.toUpperCase(), 15, true, colors.accent, 3); center('Delegates Vote Results', 14, true, colors.accent, 3); center(s.date, 10, false, MUTED, 16);
+    const T = X + 24, max = R - T;
+    s.motions.forEach((m, i) => {
+      const rows = [], add = (t, size, bold, color, x = T) => wrap(t, size, bold, R - x).forEach(l => rows.push([l, size, bold, color]));
+      add(m.title, 12, true, colors.deep); if (m.ref) add(m.ref, 10, false, MUTED);
+      const r = VC.official(m);
+      if (m.skip) { add('NOT VOTED ON', 11, true, INK); add(m.skip + '.', 11, false, INK); }
+      else if (r) VC.resultLines(r, abstain).forEach((l, k) => {
+        if (k) return add(l, 11, false, INK);
+        const cut = l.indexOf('. '); add(l.slice(0, cut), 12, true, /BELOW/.test(l) ? RED : /^PASSED/.test(l) ? colors.deep : INK); add(l.slice(cut + 2), 11, true, INK);
+      });
+      else add('Not voted on yet.', 11, false, MUTED);
+      m.results.filter(x => x.replaced).forEach(x => { const t = VC.tally(x.c, x.present, x.quorum, x.rule); add(`Recounted. Earlier count, replaced: Yes ${t.yes}, No ${t.no}${abstain ? `, Abstain ${t.abstain}` : ''}.`, 10, false, MUTED); });
+      const h = rows.reduce((a, r) => a + r[1] * 1.35, 0) + 22;
+      if (y - h < END && y < TOP) page(); // keep each vote in one piece
+      ops.push(`${rgb(LINE)} RG 0.75 w ${X} ${y.toFixed(2)} m ${R} ${y.toFixed(2)} l S`); y -= 8;
+      rows.forEach((r, k) => { y -= r[1] * 1.35; if (!k) put(`${i + 1}.`, X, y, 12, true, colors.deep); put(r[0], T, y, r[1], r[2], r[3]); });
+      y -= 14;
+    });
+    const note = wrap(abstain ? 'Abstentions count toward quorum, not toward the votes cast.' : 'Abstentions are not listed. They count toward quorum, not toward the votes cast.', 10, false, R - X);
+    if (y - 30 < END) page();
+    ops.push(`${rgb(LINE)} RG 0.75 w ${X} ${y.toFixed(2)} m ${R} ${y.toFixed(2)} l S`); y -= 8; note.forEach(l => { y -= 13; put(l, X, y, 10, false, MUTED); });
+    pages.forEach((p, i) => { ops = p; const f = `Vote results, ${s.date}  |  Page ${i + 1} of ${pages.length}`; put(f, (W - width(f, 9)) / 2, 40, 9, false, MUTED); });
+    // the file itself; everything is plain ASCII, so characters and bytes line up
+    const n = pages.length, objs = ['<< /Type /Catalog /Pages 2 0 R /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>', `<< /Type /Pages /Count ${n} /Kids [${pages.map((_, i) => `${6 + i * 2} 0 R`).join(' ')}] >>`,
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>', `<< /Title ${lit('Delegates Vote Results, ' + s.date)} >>`];
+    pages.forEach((p, i) => { const c = p.join('\n'); objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${7 + i * 2} 0 R >>`, `<< /Length ${c.length} >>\nstream\n${c}\nendstream`); });
+    let out = '%PDF-1.4\n'; const at = objs.map((o, i) => { const p = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return p; }), x = out.length;
+    out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+    return Uint8Array.from(out, c => c.charCodeAt(0));
+  }
+  return { results };
+})();
+if (typeof module !== 'undefined') module.exports.VPDF = VPDF;
 </script>
 <script>(() => {
 'use strict';
@@ -478,11 +542,19 @@ async function skipVote() {
 }
 async function showMinutes() {
   const text = () => VC.minutes(s, s.settings.abstain);
-  await dialog(`<h2>Minutes summary</h2><label class="opt"><input type="checkbox" id="mabs" ${s.settings.abstain ? 'checked' : ''}><span>Include abstentions</span></label><textarea id="mtext" readonly aria-label="Minutes summary"></textarea><div class="btns"><button value="cancel">Close</button><button type="button" id="msave">Save as a file</button><button type="button" class="go" id="mcopy">Copy</button></div>`, f => {
-    const ta = f.querySelector('#mtext'); ta.value = text();
-    f.querySelector('#mabs').onchange = e => { s.settings.abstain = e.target.checked; write(KEY, s); ta.value = text(); };
-    f.querySelector('#mcopy').onclick = async e => { const b = e.target; let ok = true; try { await navigator.clipboard.writeText(ta.value); } catch { ta.focus(); ta.select(); ok = document.execCommand('copy'); } b.textContent = ok ? 'Copied' : 'Press Ctrl or ⌘ + C'; setTimeout(() => { b.textContent = 'Copy'; }, 2500); };
-    f.querySelector('#msave').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' })); a.download = 'Vote results ' + s.date.replace(/[^\w ]/g, '') + '.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  const ink = n => { const v = getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim(); return v[0] === '#' ? [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)) : v.match(/\d+/g).slice(0, 3).map(Number); };
+  const pdf = () => {
+    const d = new Date(s.date), day = isNaN(d) ? s.date : [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+    return new File([VPDF.results(s, s.settings.abstain, { accent: ink('accent'), deep: ink('deep') })], `${s.settings.group} Vote Results ${day}.pdf`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' '), { type: 'application/pdf' });
+  };
+  let canShare = false; try { canShare = !!navigator.canShare?.({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] }); } catch {}
+  await dialog(`<h2>Minutes summary</h2><label class="opt"><input type="checkbox" id="mabs" ${s.settings.abstain ? 'checked' : ''}><span>Include abstentions</span></label><textarea id="mtext" readonly aria-label="Minutes summary"></textarea><p id="mnote" role="status" hidden></p><div class="btns"><button value="cancel">Close</button><button type="button" id="mcopy">Copy text</button><button type="button" id="msave" class="${canShare ? '' : 'go'}">Save PDF</button>${canShare ? '<button type="button" class="go" id="mshare">Email PDF</button>' : ''}</div>`, f => {
+    const ta = f.querySelector('#mtext'), note = t => { const n = f.querySelector('#mnote'); n.textContent = t; n.hidden = !t; }; ta.value = text();
+    f.querySelector('#mabs').onchange = e => { s.settings.abstain = e.target.checked; write(KEY, s); ta.value = text(); note(''); };
+    f.querySelector('#mcopy').onclick = async e => { const b = e.target; let ok = true; try { await navigator.clipboard.writeText(ta.value); } catch { ta.focus(); ta.select(); ok = document.execCommand('copy'); } b.textContent = ok ? 'Copied' : 'Press Ctrl or ⌘ + C'; setTimeout(() => { b.textContent = 'Copy text'; }, 2500); };
+    const save = () => { const file = pdf(), a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); note(`Saved as “${file.name}”. Look in your downloads, then attach it to an email.`); };
+    f.querySelector('#msave').onclick = save;
+    if (canShare) f.querySelector('#mshare').onclick = async () => { const file = pdf(); note(''); try { await navigator.share({ files: [file], title: file.name.replace(/\.pdf$/, '') }); } catch (e) { if (e.name !== 'AbortError') save(); } };
   });
 }
 async function settings() {
@@ -524,7 +596,7 @@ const HELP = [
   ['Two people counting', ['On the main computer, click <b>Connect</b>. It shows a 6-character code.', 'On the second device, open this same page, choose <b>Online counter</b> and type the code.', 'They count online and tap <b>My count is final</b>. The numbers arrive in a few seconds.']],
   ['If the internet drops', ['Keep counting. Both devices still work.', 'The online counter reads out the code on their screen.', 'On the main computer, choose <b>Enter their code</b>. A misheard number is caught.']],
   ['Fix a mistake', ['<b>Undo</b> takes back the last change, and hides a result shown too soon.', '<b>Recount</b> votes again on the same motion. The earlier count stays in the minutes, marked as replaced.', '<b>Not voted on</b> marks a motion that was withdrawn, postponed or had no second.']],
-  ['Minutes and the next meeting', ['Click <b>Minutes</b>, then <b>Copy</b>, and paste it into the minutes.', '<b>New meeting</b>, under the list of votes, clears everything. Start with an empty list or the seven bylaw recommendations.', '<b>Settings</b> changes the group name, quorum, passing fraction and color.']],
+  ['Minutes and the next meeting', ['Click <b>Minutes</b>. <b>Email PDF</b> opens your share menu, where you pick Mail. If you don’t see it, click <b>Save PDF</b> and attach the file to an email.', '<b>Copy text</b> lets you paste the results into the minutes.', '<b>New meeting</b>, under the list of votes, clears everything. Start with an empty list or the seven bylaw recommendations.', '<b>Settings</b> changes the group name, quorum, passing fraction and color.']],
   ['What the results mean', ['<b>Below quorum</b> appears when the members present or the total votes are under the quorum number. There is no valid vote.', 'Abstentions count toward quorum, but not toward the passing fraction.', 'If a section has more votes than members present, the result is held until you fix it.']]
 ];
 const help = open => dialog(`<h2>How to use</h2><div class="help">${HELP.map(([t, l], i) => `<details ${i === open ? 'open' : ''}><summary>${t}</summary><ol>${l.map(x => `<li>${x}</li>`).join('')}</ol></details>`).join('')}</div><div class="btns"><button class="go" value="cancel">Done</button></div>`);
